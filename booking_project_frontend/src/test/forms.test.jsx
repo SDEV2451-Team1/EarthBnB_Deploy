@@ -4,18 +4,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AddListingForm from '../components/forms/AddListingForm'
 import BookingForm from '../components/forms/BookingForm'
 import LoginForm from '../components/forms/LoginForm'
+import RegisterForm from '../components/forms/RegisterForm'
 import SearchPropertiesForm from '../components/forms/SearchPropertiesForm'
 import PropertyPriceFilter from '../components/forms/filters/PropertyPriceFilter'
 import PropertyTypeFilter from '../components/forms/filters/PropertyTypeFilter'
 import { useCreateBooking } from '../hooks/useCreateBooking'
 import { renderWithApp } from './test-utils'
 
-const listingMocks = vi.hoisted(() => ({ submitCreateProperty: vi.fn() }))
+const listingMocks = vi.hoisted(() => ({
+  submitCreateProperty: vi.fn(),
+  useAmenities: vi.fn(),
+}))
 vi.mock('../hooks/useProperties', () => ({
   useProperties: () => ({
     submitCreateProperty: listingMocks.submitCreateProperty,
     isCreating: false,
   }),
+}))
+vi.mock('../hooks/useAmenities', () => ({
+  default: listingMocks.useAmenities,
+  useAmenities: listingMocks.useAmenities,
 }))
 
 vi.mock('../hooks/useCreateBooking', () => ({ useCreateBooking: vi.fn() }))
@@ -50,6 +58,16 @@ describe('forms and search filters', () => {
   beforeEach(() => {
     listingMocks.submitCreateProperty.mockReset()
     listingMocks.submitCreateProperty.mockResolvedValue({ id: 21 })
+    listingMocks.useAmenities.mockReset()
+    listingMocks.useAmenities.mockReturnValue({
+      amenities: [
+        { id: 1, name: 'Wi-Fi', description: '' },
+        { id: 2, name: 'Pool', description: '' },
+        { id: 3, name: 'Parking', description: '' },
+      ],
+      isLoading: false,
+      isError: false,
+    })
     useCreateBooking.mockReturnValue({
       submitCreateBooking: vi.fn().mockResolvedValue({ id: 21 }),
       isCreating: false,
@@ -72,6 +90,54 @@ describe('forms and search filters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
 
     expect(onSubmit).toHaveBeenCalledWith({ username: 'renter', password: 'safe-password' })
+  })
+
+  it('submits the entered registration details and selected role', () => {
+    const onSubmit = vi.fn()
+    render(<RegisterForm onSubmit={onSubmit} />)
+
+    expect(screen.getByLabelText('Role')).toHaveValue('guest')
+
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'newhost' },
+    })
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'newhost@example.com' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'safe-password' },
+    })
+    fireEvent.change(screen.getByLabelText('Role'), {
+      target: { value: 'host' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }))
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      username: 'newhost',
+      email: 'newhost@example.com',
+      password: 'safe-password',
+      role: 'host',
+    })
+  })
+
+  it('limits registration roles to guest and host', () => {
+    render(<RegisterForm onSubmit={vi.fn()} />)
+
+    const roles = screen.getAllByRole('option').map((option) => option.value)
+
+    expect(roles).toEqual(['guest', 'host'])
+  })
+
+  it('prevents registration submissions while loading', () => {
+    const onSubmit = vi.fn()
+    render(<RegisterForm onSubmit={onSubmit} isLoading />)
+
+    const button = screen.getByRole('button', { name: '' })
+
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    fireEvent.submit(button.closest('form'))
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('validates required listing fields before calling the create hook', () => {
@@ -115,13 +181,63 @@ describe('forms and search filters', () => {
         max_guests: 4,
         price_per_night: 175,
         status: 'draft',
+        amenities: [],
       })
     })
+
     expect(showToastNotification).toHaveBeenCalledWith(
       'Property created successfully!',
       'success',
     )
     expect(screen.getByText('/hosts/5')).toBeInTheDocument()
+  })
+
+  it('toggles selected amenities and submits their IDs with the listing', async () => {
+    renderWithApp(<AddListingForm />, {
+      user: { id: 5, role: 'host' },
+      showToastNotification: vi.fn(),
+    })
+    fillListingForm()
+
+    fireEvent.click(screen.getByLabelText('Wi-Fi'))
+    fireEvent.click(screen.getByLabelText('Parking'))
+    fireEvent.click(screen.getByLabelText('Parking'))
+    fireEvent.click(screen.getByLabelText('Pool'))
+    fireEvent.click(screen.getByRole('button', { name: 'Create Listing' }))
+
+    await waitFor(() => {
+      expect(listingMocks.submitCreateProperty).toHaveBeenCalledWith(
+        expect.objectContaining({ amenities: [1, 2] }),
+      )
+    })
+  })
+
+  it('renders loading, empty, and error states for listing amenities', () => {
+    listingMocks.useAmenities.mockReturnValue({
+      amenities: [],
+      isLoading: true,
+      isError: false,
+    })
+    const { rerender } = renderWithApp(<AddListingForm />)
+    expect(screen.getByText('Loading amenities...')).toBeInTheDocument()
+
+    listingMocks.useAmenities.mockReturnValue({
+      amenities: [],
+      isLoading: false,
+      isError: false,
+    })
+    rerender(<AddListingForm />)
+    expect(screen.getByText('No amenities available.')).toBeInTheDocument()
+
+    listingMocks.useAmenities.mockReturnValue({
+      amenities: [],
+      isLoading: false,
+      isError: true,
+    })
+    rerender(<AddListingForm />)
+    expect(
+      screen.getByText('Could not load amenities. You can still create the listing without them.'),
+    ).toBeInTheDocument()
   })
 
   it('shows listing API errors and keeps the user on the form', async () => {
@@ -185,9 +301,11 @@ describe('forms and search filters', () => {
     fireEvent.change(screen.getByLabelText('Property Type'), {
       target: { value: 'villa' },
     })
-    fireEvent.change(screen.getByLabelText('Maximum price'), {
+    const maxPriceInput = screen.getByLabelText('Maximum price')
+    fireEvent.change(maxPriceInput, {
       target: { value: '300' },
     })
+    fireEvent.pointerUp(maxPriceInput)
     fireEvent.change(screen.getByLabelText('Minimum price'), {
       target: { value: '500' },
     })

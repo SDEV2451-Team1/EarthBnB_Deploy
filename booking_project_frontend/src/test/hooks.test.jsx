@@ -1,5 +1,6 @@
 import { act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import useAmenities from '../hooks/useAmenities'
 import useAuth from '../hooks/useAuth'
 import { useCreateBooking } from '../hooks/useCreateBooking'
 import useHostDetails from '../hooks/useHostDetails'
@@ -9,11 +10,12 @@ import useNotification from '../hooks/useNotification'
 import { useProperties } from '../hooks/useProperties'
 import usePropertyDetails from '../hooks/usePropertyDetails'
 import { usePropertySearchFilters } from '../hooks/usePropertySearchFilters'
-import { renderHookWithApp } from './test-utils'
+import { createTestQueryClient, renderHookWithApp } from './test-utils'
 
 const api = vi.hoisted(() => ({
   createBooking: vi.fn(),
   createProperty: vi.fn(),
+  fetchAmenities: vi.fn(),
   fetchHostDetails: vi.fn(),
   fetchHostProperties: vi.fn(),
   fetchHostStats: vi.fn(),
@@ -21,6 +23,7 @@ const api = vi.hoisted(() => ({
   fetchPropertyDetails: vi.fn(),
 }))
 
+vi.mock('../api/amenities', () => ({ fetchAmenities: api.fetchAmenities }))
 vi.mock('../api/bookings', () => ({ createBooking: api.createBooking }))
 vi.mock('../api/hosts', () => ({
   fetchHostDetails: api.fetchHostDetails,
@@ -78,7 +81,9 @@ describe('application hooks', () => {
       results: [{ id: 3, title: 'Forest Cabin' }],
     })
     api.createProperty.mockResolvedValue({ id: 4 })
-    const { result } = renderHookWithApp(() => useProperties())
+    const queryClient = createTestQueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHookWithApp(() => useProperties(), { queryClient })
 
     await waitFor(() => expect(result.current.properties).toHaveLength(1))
     expect(result.current.count).toBe(1)
@@ -88,6 +93,9 @@ describe('application hooks', () => {
       await result.current.submitCreateProperty({ title: 'Lake House' })
     })
     expect(api.createProperty.mock.calls[0][0]).toEqual({ title: 'Lake House' })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['properties'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['host-properties'] })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['host-stats'] })
   })
 
   it('loads host details and maps host statistic fields', async () => {
@@ -208,5 +216,19 @@ describe('application hooks', () => {
       'check_in_date: Unavailable dates.',
       'error',
     )
+  })
+
+  it('loads available amenities', async () => {
+    const amenities = [
+      { id: 1, name: 'Parking', description: '' },
+      { id: 2, name: 'Wi-Fi', description: '' },
+    ]
+    api.fetchAmenities.mockResolvedValue(amenities)
+
+    const { result } = renderHookWithApp(() => useAmenities())
+
+    await waitFor(() => expect(result.current.amenities).toEqual(amenities))
+    expect(api.fetchAmenities).toHaveBeenCalledOnce()
+    expect(result.current.isError).toBe(false)
   })
 })

@@ -28,6 +28,28 @@ Authorization: Bearer <access_token>
   "role": "guest | host"
 }
 ```
+#### Register — Response Body
+```json
+{
+  "id": 1,
+  "username": "new_guest",
+  "email": "new_guest@example.com",
+  "role": "guest"
+}
+```
+
+Validation rules on `POST /api/v1/auth/register/`:
+- All four fields are required.
+- Usernames and emails must be unique.
+- Emails must be valid and are normalized to lowercase.
+- Only `guest` and `host` roles are accepted.
+- Passwords must pass Django's password validation.
+- Passwords are hashed and are not included in the response.
+- Successful registration returns `201 Created`.
+- Invalid submissions return `400 Bad Request` with validation errors.
+- GET, PUT, PATCH, and DELETE requests return `405 Method Not Allowed`.
+
+Users can sign in through the login endpoint after successful registration.
 
 #### Login — Request Body
 ```json
@@ -109,7 +131,8 @@ Authorization: Bearer <access_token>
   "bathrooms": 1.0,
   "max_guests": 2,
   "price_per_night": "99.99",
-  "status": "draft | published | paused | archived"
+  "status": "draft | published | paused | archived",
+  "amenities": [1, 2]
 }
 ```
 
@@ -157,3 +180,29 @@ Authorization: Bearer <access_token>
   "total_price": "299.97",
   "created_at": "ISO 8601 datetime"
 }
+```
+
+---
+
+### Amenities (`/api/v1/amenities/`)
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/api/v1/amenities/` | List all available amenities | No |
+| GET | `/api/v1/amenities/{id}/` | Get details of a specific amenity | No |
+
+#### List Amenities — Response Body
+```json
+[
+  {
+    "id": 1,
+    "name": "Air Conditioning",
+    "description": ""
+  },
+  {
+    "id": 2,
+    "name": "Wi-Fi",
+    "description": ""
+  }
+]
+```

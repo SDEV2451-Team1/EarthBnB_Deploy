@@ -116,7 +116,7 @@ Notes
   - API documentation showing: authentication endpoints, property endpoints with filter parameters, booking endpoints
   - Frontend setup instructions
   - Instructions for running the test suite
-   
+
 ### Explain .env and .env.example.
 
 - Explain .env and .env.example to me, and how I would go about setting this up, along with any changes I need to make in settings.py.
@@ -141,3 +141,83 @@ Notes
   - Help me update documentation with this.
 - This looks good. Just don't forget to add the short links like it says in point 2.
 
+### Public User Registration Endpoint (Registration Issue #1)
+
+- Im working on this issue, issue 1 of Earthbnb_registration. Add public user registration endpoint # 1
+  - Goal: Implement the public account-creation API required by the registration challenge.
+  - Work:
+    - Add `POST /api/v1/auth/register/` to the auth URL configuration.
+    - Validate required `username`, `email`, `password`, and `role` fields; allow only `guest` and `host` roles.
+    - Reject duplicate usernames and emails and return useful field-level errors for invalid input.
+    - Create users through Django's password-hashing flow; never return the password.
+    - Return a safe user profile on success (for example: `id`, `username`, `email`, and `role`) with `201 Created`.
+  - Acceptance criteria:
+    - A valid guest or host request creates a user with a hashed password.
+    - Missing/invalid fields and duplicate username/email requests return `400` validation responses.
+    - Public registration cannot create an admin account, and the response does not expose password data.
+- Don't do tests, as tests is a separate issue.
+### Add Amenities to Add Listing Form
+
+- I just found that you currently can't add amenities to the listing in the Add Listing form. Please help me build a plan to fix this.
+- Don't implement yet. To make sure I understand, this would create a selection of amenities from the amenities that exist in the data from the loading of properties. You then, using the amenity serializer and the amenity model, allow you to get the amenities, which allow it to be allowed for searching later or filtering later.
+  - Adds an amenities route, which I'm not sure is necessary.
+  - It would do a backend test for a list of amenities.
+  - Update the API doc, which makes sense.
+  - In the frontend, it would do the fetch to fetch the amenities from the backend.
+  - Would use the amenities to allow amenities to be queried, as well as loading them from the backend.
+  - I would update the add listing form, which would have a section to select amenities based off of the amenity IDs, just like checkboxes or something, which you are fetching from the backend.
+  - It would show a loading while the amenities are loading, but an empty message if none exist, and a warning if the fetch fails.
+  - It would add amenities into the creation of the property payload, just to make sure that property payload would be able to be handled if you did add selected amenities into it.
+  - You would add tests for all of the frontend amenities.
+  Does that sound correct?
+- [Quoted: "README.md: Documented GET /api/v1/amenities/, GET /api/v1/amenities/{id}/, and the optional \"amenities\" array on property creation/updates."] This is the wrong README. Remove it from here and add it to the DOCUMENTATION.md.
+- I guess that kind of makes sense. It's in both, so you can add it back to the README.
+- What is a good branch name for adding amenities and implementing this plan?
+- give me an issue with all of this.
+
+### Bug Fixes, Cleanup & Frontend Test Review
+
+- Help me fix these issues.
+  - Functional / Data Issues:
+    - Shared `filters.page` between Home Page and Host Dashboard (`HostDetailsPage.jsx`, `useHostProperties.js`): If you browse to Page 2+ on Home Page and then open "My Host Profile" (when the host only has 1 page of listings), `/api/v1/properties/host_properties/?page=2` returns 404 and displays an error until you click a status tab.
+    - Host Dashboard cache not invalidated after creating a listing (`useProperties.js`): `createPropertyMutation` only invalidates `['properties']`, not `['host-properties']` or `['host-stats']`, so redirecting back to `/hosts/:id` after adding a listing can show stale listings/stats until refetched.
+    - `host_stats` includes cancelled bookings (`views.py`): `recent_bookings` doesn't exclude `status="cancelled"`, so cancelled bookings currently count toward `bookings_last_30_days` and `earnings_last_30_days`. (Using `Decimal("0.00")` instead of `Decimal(0.00)` also keeps formatting consistent.)
+  - Minor Cleanup:
+    - `BookingViewSet` (`views.py`): Uses `ModelViewSet` (allowing PUT/PATCH/DELETE), while docs only specify GET and POST.
+    - `core/admin.py`: Uses `admin.site.register(UserProfile)` instead of `UserAdmin`, so users created via Django Admin don't get hashed passwords.
+    - Unused props/imports: `AddListingPage.jsx` passes `onSuccess`/`onError` that `AddListingForm` ignores, and `core/views.py` has an unused `AllowAny` import.
+- [Quoted: "Decouple Host Dashboard pagination & status from Home Page search filters..."] Don't do this part because someone else is working on it. Also, check that the frontend tests all make sense and work correctly first, and remake a plan including them and excluding the pagination.
+- Apparently, I need to create an issue for this.
+
+### Edit Property Page Challenge (Issues #1–#5)
+
+- I need issues for the edit property page challenge.
+- [Quoted: "Optional Issue 6 (If Editing Amenities Is In Scope)..."] When you say "if editing amenities is in scope," do you mean editing the amenities themselves or editing which amenities the property has?
+- Okay, I want you to look at the PR for the fork Earthbnb_Amenities and remake this plan with the assumption that that is merged into main.
+- Okay, give me these in an easy copy-pasteable format.
+- Give me a branch for issue 1.
+- I want to branch off of Edit Property Main.
+- Okay, now start on issue 1.
+- Commit message and PR for issue 1, please.
+- okay new branch for issue 2
+- I want you to branch off of `editproperty` main and just treat `editproperty`, or the first branch, as something that has already been merged.
+- Yes, start on issue 2.
+- Yes, make sure there's a note at the top. Talking about how number one needs to be merged first
+- Accidentally created the pull request on the main instead of the fork. How do I create the pull request on the fork after closing the request on the main?
+- okay now onto the branch for issue 3
+- This looks good. Just making sure that you're taking into account the first two PRs.
+- okay now issue 4
+- it looks good do both
+- Okay, now start on issue 5, the final one.
+- Okay, everything, all four, should be merged now.
+
+### Registration Endpoint Tests (Registration Issue #2)
+
+- I'm working on the issue for registration of add registration endpoint tests #2 the task test text is as follows:
+  - Cover successful registration for both guest and host roles.
+  - Verify the created password is hashed and is not included in the response.
+  - Cover missing/invalid fields, unsupported roles, and duplicate usernames/emails.
+  - Verify only the intended HTTP method is accepted if this is not already covered.
+  - Please build tests for both happy and unhappy paths.
+- Okay, how do I pull a fork main down?
+- Oh, I misunderstood. You can go ahead and import `allow any` in core views.py.

@@ -6,9 +6,11 @@ import { PropertySearchFiltersProvider } from "./contexts/PropertySearchFiltersC
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import HostDetailsPage from "./pages/HostDetailsPage";
 import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
 import PropertyDetailsPage from "./pages/PropertyDetailsPage";
 import AddListingPage from "./pages/AddListingPage";
+import EditListingPage from "./pages/EditListingPage";
 
 const queryClient = new QueryClient();
 
@@ -22,6 +24,7 @@ function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
                 <Route
                   path="/properties/:id"
                   element={
@@ -43,6 +46,14 @@ function App() {
                   element={
                     <ProtectedRoute requiredRole="host">
                       <AddListingPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/listings/:id/edit"
+                  element={
+                    <ProtectedRoute requiredRole="host">
+                      <EditListingPage />
                     </ProtectedRoute>
                   }
                 />
